@@ -1,0 +1,1041 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>尋字遊戲生成器 · Word Search Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;0,9..144,900;1,9..144,400&family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@500;700;900&family=JetBrains+Mono:wght@700&display=swap" rel="stylesheet">
+<style id="dynamic-print-style">@page { size: A4 portrait; margin: 8mm; }</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" defer></script>
+
+<style>
+  :root{
+    --bg:#f0f4f8;
+    --paper:#ffffff;
+    --paper-2:#f8fafc;
+    --ink:#0f172a;
+    --ink-soft:#334155;
+    --ink-muted:#64748b;
+    --line:#cbd5e1;
+    --line-soft:#e2e8f0;
+    --accent:#0ea5e9;
+    --accent-dark:#0284c7;
+    --accent-soft:#e0f2fe;
+    --highlight:#fef08a;
+    --highlight-border:#eab308;
+    --shadow:0 1px 2px rgba(15,23,42,.05), 0 8px 24px rgba(15,23,42,.06);
+  }
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    font-family:'Noto Sans TC',-apple-system,BlinkMacSystemFont,sans-serif;
+    background:var(--bg);
+    color:var(--ink);
+    -webkit-font-smoothing:antialiased;
+    background-image:
+      radial-gradient(ellipse at 10% 10%, rgba(14,165,233,.05) 0%, transparent 40%),
+      radial-gradient(ellipse at 90% 90%, rgba(2,132,199,.06) 0%, transparent 40%),
+      url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' /></filter><rect width='100' height='100' filter='url(%23n)' opacity='0.03'/></svg>");
+  }
+  ::selection{background:var(--accent);color:#fff}
+  button{font-family:inherit}
+
+  /* ============ APP LAYOUT ============ */
+  .app{max-width:1140px;margin:0 auto;padding:24px 20px 60px}
+  .header{
+    display:flex;align-items:flex-end;justify-content:space-between;
+    padding:20px 0 18px;margin-bottom:24px;
+    border-bottom:2.5px solid var(--ink);
+    position:relative;
+  }
+  .header::after{content:'';position:absolute;left:0;right:0;bottom:-7px;height:1.5px;background:var(--ink)}
+  .brand{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+  .logo{
+    width:42px;height:42px;border-radius:10px;
+    background:linear-gradient(135deg, var(--accent), var(--accent-dark));
+    color:#fff;display:inline-flex;align-items:center;justify-content:center;
+    font-family:'Fraunces',serif;font-weight:900;font-size:24px;
+    box-shadow:0 4px 12px rgba(14,165,233,.3), inset 0 2px 4px rgba(255,255,255,.3);
+    transform:translateY(8px);
+  }
+  .title{font-family:'Noto Serif TC',serif;font-weight:900;font-size:32px;letter-spacing:-.02em;line-height:1}
+  .title em{font-family:'Fraunces',serif;font-style:italic;font-weight:400;color:var(--accent);font-size:.85em;margin-left:6px}
+  .tagline{font-size:12px;color:var(--ink-muted);letter-spacing:.15em;text-transform:uppercase;margin-top:6px;font-family:'Fraunces',serif;font-weight:600}
+
+  /* ============ TABS ============ */
+  .tabs{
+    display:flex;gap:2px;margin-bottom:24px;
+    border-bottom:1px solid var(--line);
+    overflow-x:auto;
+  }
+  .tab{
+    padding:14px 24px;background:transparent;border:none;cursor:pointer;
+    font-size:15px;font-weight:700;color:var(--ink-muted);
+    border-bottom:3px solid transparent;margin-bottom:-1px;
+    white-space:nowrap;transition:all .15s;
+    display:inline-flex;align-items:center;gap:8px;
+    border-radius:8px 8px 0 0;
+  }
+  .tab:hover{color:var(--ink);background:var(--paper-2)}
+  .tab.active{color:var(--accent-dark);border-bottom-color:var(--accent);background:var(--paper)}
+  .tab-num{
+    display:inline-flex;align-items:center;justify-content:center;
+    width:22px;height:22px;border-radius:50%;
+    background:var(--ink-muted);color:#fff;font-size:11px;font-weight:700;
+    font-family:'Fraunces',serif;transition:all .15s;
+  }
+  .tab.active .tab-num{background:var(--accent)}
+
+  .panel{display:none;animation:fadeIn .3s cubic-bezier(0.16, 1, 0.3, 1)}
+  .panel.active{display:block}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+  /* ============ SETTINGS ============ */
+  .settings-grid{
+    display:grid;grid-template-columns:1fr 1.2fr;gap:24px;
+  }
+  @media (max-width:880px){.settings-grid{grid-template-columns:1fr}}
+
+  .section{
+    background:var(--paper);border:1px solid var(--line-soft);
+    border-radius:16px;padding:24px;box-shadow:var(--shadow);
+  }
+  .section + .section{margin-top:24px}
+  .section-title{
+    font-family:'Noto Serif TC',serif;font-weight:700;font-size:18px;
+    margin-bottom:20px;display:flex;align-items:center;gap:10px;
+    color:var(--ink);
+  }
+  .section-title::before{
+    content:'';display:inline-block;width:6px;height:18px;
+    background:var(--accent);border-radius:3px;
+  }
+  
+  .field{margin-bottom:18px}
+  .field:last-child{margin-bottom:0}
+  .field-row{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+
+  .label{
+    display:flex;justify-content:space-between;align-items:center;
+    font-size:13px;font-weight:700;color:var(--ink-soft);
+    margin-bottom:8px;
+  }
+  .label-hint{font-size:11px;color:var(--ink-muted);font-weight:400}
+  
+  .input,.select,.textarea,.number{
+    width:100%;padding:12px 14px;font-family:inherit;font-size:15px;
+    background:var(--paper-2);border:1.5px solid var(--line);border-radius:10px;
+    color:var(--ink);transition:all .2s;
+  }
+  .input:focus,.select:focus,.textarea:focus,.number:focus{
+    outline:none;border-color:var(--accent);background:#fff;
+    box-shadow:0 0 0 4px var(--accent-soft);
+  }
+  .textarea{resize:vertical;min-height:160px;line-height:1.6}
+
+  /* segmented controls */
+  .seg{
+    display:inline-flex;background:var(--paper-2);border:1.5px solid var(--line);
+    border-radius:10px;padding:4px;gap:4px;width:100%;
+  }
+  .seg-btn{
+    flex:1;padding:10px;background:transparent;border:none;
+    font-size:14px;font-weight:600;color:var(--ink-soft);
+    cursor:pointer;border-radius:6px;transition:all .2s;
+    font-family:inherit;
+  }
+  .seg-btn:hover{color:var(--ink);background:rgba(0,0,0,.03)}
+  .seg-btn.active{background:#fff;color:var(--accent-dark);box-shadow:0 2px 6px rgba(0,0,0,.08)}
+
+  /* diff cards */
+  .diff-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .diff-card{
+    padding:16px 10px;background:var(--paper-2);
+    border:2px solid var(--line);border-radius:12px;
+    cursor:pointer;text-align:center;transition:all .2s;
+  }
+  .diff-card:hover{border-color:var(--ink-muted)}
+  .diff-card.active{
+    border-color:var(--accent);background:var(--accent-soft);
+    box-shadow:0 4px 12px rgba(14,165,233,.15);
+  }
+  .diff-icon{font-size:24px;margin-bottom:8px;font-family:'JetBrains Mono',monospace;font-weight:700;color:var(--accent-dark)}
+  .diff-name{font-size:15px;font-weight:700;color:var(--ink);margin-bottom:4px}
+  .diff-desc{font-size:12px;color:var(--ink-muted);line-height:1.4}
+
+  /* checkboxes */
+  .check{
+    display:inline-flex;align-items:center;gap:8px;
+    cursor:pointer;font-size:14px;user-select:none;color:var(--ink-soft);
+  }
+  .check input{accent-color:var(--accent);width:18px;height:18px}
+  .check:hover{color:var(--ink)}
+
+  .tip{
+    background:#fffbeb;border:1px solid #fde68a;color:#92400e;
+    padding:12px 16px;border-radius:10px;font-size:13.5px;
+    margin-bottom:16px;line-height:1.5;display:flex;gap:10px;
+  }
+  .tip::before{content:'💡';font-size:16px;flex-shrink:0}
+
+  /* buttons */
+  .btn{
+    padding:12px 20px;font-family:inherit;font-size:15px;font-weight:700;
+    border:none;border-radius:10px;cursor:pointer;transition:all .2s;
+    display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  }
+  .btn-primary{
+    background:var(--accent);color:#fff;
+    box-shadow:0 2px 0 var(--accent-dark), 0 4px 10px rgba(14,165,233,.2);
+  }
+  .btn-primary:hover{background:var(--accent-dark);transform:translateY(-1px);box-shadow:0 4px 0 #0369a1, 0 6px 15px rgba(14,165,233,.3)}
+  .btn-primary:active{transform:translateY(1px);box-shadow:0 1px 0 #0369a1}
+  .btn-dark{background:var(--ink);color:var(--paper);box-shadow:0 2px 0 #000}
+  .btn-dark:hover{background:#020617;transform:translateY(-1px)}
+  .btn-ghost{background:transparent;color:var(--ink-soft);border:1.5px solid var(--line)}
+  .btn-ghost:hover{border-color:var(--ink);color:var(--ink);background:var(--paper-2)}
+  .btn-sm{padding:8px 14px;font-size:13px}
+
+  /* ============ PREVIEW ============ */
+  .action-bar{
+    display:flex;gap:12px;align-items:center;flex-wrap:wrap;
+    margin-bottom:20px;padding:16px 20px;
+    background:var(--paper);border:1px solid var(--line-soft);
+    border-radius:12px;box-shadow:var(--shadow);
+  }
+  .action-bar .meta{
+    margin-right:auto;font-size:14px;color:var(--ink-soft);
+    display:flex;gap:16px;align-items:center;flex-wrap:wrap;
+  }
+  .action-bar .meta strong{color:var(--ink);background:var(--paper-2);padding:2px 8px;border-radius:6px;border:1px solid var(--line)}
+
+  .preview-area{
+    background:#e2e8f0;
+    background-image:radial-gradient(#cbd5e1 1px, transparent 1px);
+    background-size:20px 20px;
+    padding:30px;border-radius:16px;min-height:500px;
+    border:1px solid var(--line);
+  }
+  .preview-grid{
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(400px,1fr));gap:30px;
+  }
+  .preview-card-wrap{
+    background:#fff;padding:20px;border-radius:8px;
+    box-shadow:0 10px 25px rgba(0,0,0,.1), 0 4px 6px rgba(0,0,0,.05);
+    transition:transform .2s;position:relative;
+  }
+  .preview-card-wrap.show-answer::after{
+    content:'解答版';position:absolute;top:10px;right:10px;
+    background:var(--highlight);color:#854d0e;font-size:12px;font-weight:700;
+    padding:4px 10px;border-radius:12px;border:1px solid var(--highlight-border);
+  }
+  .preview-label{
+    font-family:'Fraunces',serif;font-style:italic;font-size:13px;font-weight:600;
+    color:var(--ink-muted);text-align:center;margin-top:12px;
+  }
+
+  .empty-state{
+    text-align:center;padding:100px 20px;color:var(--ink-soft);
+  }
+  .empty-state .big{font-size:54px;margin-bottom:16px;opacity:.8}
+  .empty-state h3{font-family:'Noto Serif TC',serif;font-size:22px;margin-bottom:8px;color:var(--ink)}
+  .empty-state p{font-size:15px;line-height:1.6;max-width:400px;margin:0 auto}
+
+  /* ===== WORD SEARCH CARD (Rendered inside preview and print) ===== */
+  .ws-card{
+    display:flex;flex-direction:column;
+    background:#fff;color:#000;
+    border:2.5px solid #000;
+    box-sizing:border-box;
+    font-family:'JetBrains Mono','Noto Sans TC',monospace;
+    container-type:inline-size;
+    padding:4cqw;
+  }
+  .ws-header{
+    border-bottom:2px solid #000;
+    padding-bottom:2cqw;margin-bottom:3cqw;
+    text-align:center;
+  }
+  .ws-title{
+    font-family:'Noto Serif TC',serif;font-weight:900;
+    letter-spacing:.05em;line-height:1.1;font-size:6.5cqw;
+  }
+  .ws-subtitle{
+    font-family:'Noto Sans TC',sans-serif;
+    color:#444;margin-top:1cqw;font-size:2.5cqw;font-weight:600;
+  }
+  .ws-name-row{
+    display:flex;justify-content:space-between;align-items:flex-end;
+    margin-top:2cqw;font-size:2.8cqw;font-family:'Noto Sans TC',sans-serif;
+  }
+  .ws-name-row .line{flex:1;border-bottom:1px solid #000;margin:0 2cqw;height:1em}
+  
+  .ws-body{display:flex;flex-direction:column;gap:3cqw}
+  
+  /* Grid Area */
+  .ws-grid-wrapper{
+    border:1.5px solid #000;
+    padding:1cqw;
+    background:#fff;
+  }
+  .ws-grid{
+    display:grid;gap:0;
+    width:100%;aspect-ratio:1;
+  }
+  .ws-cell{
+    display:flex;align-items:center;justify-content:center;
+    font-size:3.5cqw;font-weight:700;
+    text-transform:uppercase;
+    /* optional: border:.5px solid #eee; for debugging */
+  }
+  
+  /* Word List Area */
+  .ws-word-list-box{
+    border:1.5px solid #000;
+    padding:3cqw;
+  }
+  .ws-word-list-title{
+    font-size:2.8cqw;font-weight:700;margin-bottom:2cqw;text-align:center;
+    border-bottom:1px solid #000;padding-bottom:1cqw;
+  }
+  .ws-words{
+    display:flex;flex-wrap:wrap;gap:2cqw 4cqw;
+    justify-content:center;
+  }
+  .ws-word-item{
+    font-size:2.8cqw;font-weight:600;
+    display:flex;align-items:center;gap:1cqw;
+  }
+  .ws-word-item::before{
+    content:'';display:block;width:2cqw;height:2cqw;
+    border:1px solid #000;border-radius:2px;
+  }
+
+  /* Answer Mode */
+  .show-answer .ws-cell.is-ans{
+    background-color:var(--highlight);
+    border-radius:50%;
+    box-shadow:inset 0 0 0 1px var(--highlight-border);
+  }
+  .show-answer .ws-word-item::before{
+    background-color:#000;
+  }
+
+  /* Dynamic sizing based on grid size */
+  .ws-card.size-10 .ws-cell{font-size:5.5cqw}
+  .ws-card.size-12 .ws-cell{font-size:4.8cqw}
+  .ws-card.size-15 .ws-cell{font-size:3.8cqw}
+  .ws-card.size-20 .ws-cell{font-size:2.8cqw}
+
+  /* SCREEN PREVIEW sizing */
+  #preview-area .ws-card{width:100%}
+  #preview-area .ws-card.preview-1{aspect-ratio:194/281}
+  #preview-area .ws-card.preview-2{aspect-ratio:135/190}
+
+  /* ============================================ */
+  /* PRINT STYLES                                 */
+  /* ============================================ */
+  @media screen{ .print-area{display:none} }
+  @media print{
+    body{background:#fff;padding:0;margin:0}
+    .app, .modal-bg{display:none !important}
+    .print-area{display:block}
+  }
+  
+  .print-page{
+    page-break-after:always;break-after:page;
+    page-break-inside:avoid;break-inside:avoid;
+    box-sizing:border-box;
+  }
+  .print-page:last-child{page-break-after:auto;break-after:auto}
+
+  /* Layout 1: 1 per A4 portrait */
+  .layout-1 .print-page{width:194mm;height:281mm;display:flex;padding:5mm}
+  .layout-1 .print-page > .ws-card{flex:1}
+
+  /* Layout 2: 2 per A4 landscape */
+  .layout-2 .print-page{
+    width:281mm;height:194mm;display:grid;grid-template-columns:1fr 1fr;gap:8mm;padding:5mm;
+  }
+
+  /* Absolute sizing for html2canvas consistency */
+  #print-area .ws-card{padding:6mm}
+  #print-area .ws-header{padding-bottom:3mm;margin-bottom:4mm}
+  #print-area .ws-name-row{margin-top:3mm}
+  #print-area .ws-body{gap:5mm}
+  #print-area .ws-grid-wrapper{padding:2mm}
+  #print-area .ws-word-list-box{padding:4mm}
+  #print-area .ws-word-list-title{margin-bottom:3mm;padding-bottom:1.5mm}
+  #print-area .ws-words{gap:3mm 6mm}
+
+  #print-area .ws-card.preview-1 .ws-title{font-size:24pt}
+  #print-area .ws-card.preview-1 .ws-subtitle{font-size:11pt}
+  #print-area .ws-card.preview-1 .ws-name-row{font-size:12pt}
+  #print-area .ws-card.preview-1 .ws-word-list-title{font-size:12pt}
+  #print-area .ws-card.preview-1 .ws-word-item{font-size:11pt}
+  #print-area .ws-card.preview-1 .ws-word-item::before{width:3.5mm;height:3.5mm}
+  #print-area .ws-card.preview-1.size-10 .ws-cell{font-size:24pt}
+  #print-area .ws-card.preview-1.size-12 .ws-cell{font-size:20pt}
+  #print-area .ws-card.preview-1.size-15 .ws-cell{font-size:16pt}
+  #print-area .ws-card.preview-1.size-20 .ws-cell{font-size:12pt}
+
+  #print-area .ws-card.preview-2 .ws-title{font-size:18pt}
+  #print-area .ws-card.preview-2 .ws-subtitle{font-size:8pt}
+  #print-area .ws-card.preview-2 .ws-name-row{font-size:9pt}
+  #print-area .ws-card.preview-2 .ws-word-list-title{font-size:9pt}
+  #print-area .ws-card.preview-2 .ws-word-item{font-size:8.5pt}
+  #print-area .ws-card.preview-2 .ws-word-item::before{width:2.5mm;height:2.5mm}
+  #print-area .ws-card.preview-2.size-10 .ws-cell{font-size:16pt}
+  #print-area .ws-card.preview-2.size-12 .ws-cell{font-size:14pt}
+  #print-area .ws-card.preview-2.size-15 .ws-cell{font-size:11pt}
+  #print-area .ws-card.preview-2.size-20 .ws-cell{font-size:8pt}
+
+  /* MODAL */
+  .modal-bg{
+    position:fixed;inset:0;background:rgba(15,23,42,.7);backdrop-filter:blur(4px);
+    display:none;align-items:center;justify-content:center;z-index:100;padding:20px;
+  }
+  .modal-bg.show{display:flex;animation:fadeIn .2s}
+  .modal{
+    background:var(--paper);border-radius:16px;padding:28px;max-width:420px;width:100%;
+    box-shadow:0 25px 50px -12px rgba(0,0,0,.25);
+  }
+  .modal h3{font-family:'Noto Serif TC',serif;font-size:20px;margin-bottom:12px;color:var(--ink)}
+  .modal p{font-size:15px;color:var(--ink-soft);margin-bottom:20px;line-height:1.5}
+  .modal-actions{display:flex;gap:12px;justify-content:flex-end}
+
+  @media (max-width:760px){
+    .app{padding:16px 14px 40px}
+    .header{flex-direction:column;align-items:flex-start;gap:16px}
+    .settings-grid{gap:16px}
+    .diff-grid{grid-template-columns:1fr}
+    .preview-area{padding:16px}
+    .action-bar .meta{flex-direction:column;align-items:flex-start;gap:8px}
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- HEADER -->
+  <header class="header">
+    <div class="brand">
+      <div class="logo">W</div>
+      <div>
+        <h1 class="title">尋字遊戲生成器<em>Word Search</em></h1>
+        <div class="tagline">Create engaging puzzle worksheets</div>
+      </div>
+    </div>
+    <div class="row" style="display:flex;gap:10px">
+      <button class="btn btn-ghost btn-sm" id="btn-reset">↺ 重新整理</button>
+    </div>
+  </header>
+
+  <!-- TABS -->
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-tab="setup"><span class="tab-num">1</span>遊戲設定</button>
+    <button class="tab" data-tab="preview"><span class="tab-num">2</span>預覽與列印</button>
+  </nav>
+
+  <!-- ============ SETUP PANEL ============ -->
+  <section class="panel active" id="panel-setup">
+    <div class="settings-grid">
+      
+      <!-- LEFT: Layout & Settings -->
+      <div>
+        <div class="section">
+          <div class="section-title">網格與排版</div>
+          
+          <div class="field">
+            <label class="label">網格大小 (格數)</label>
+            <div class="seg">
+              <button class="seg-btn" data-grid="10">10 × 10</button>
+              <button class="seg-btn" data-grid="12">12 × 12</button>
+              <button class="seg-btn active" data-grid="15">15 × 15</button>
+              <button class="seg-btn" data-grid="20">20 × 20</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="label">方向難度 <span class="label-hint">決定單字可以怎麼擺</span></label>
+            <div class="diff-grid">
+              <div class="diff-card" data-diff="easy">
+                <div class="diff-icon">→ ↓</div>
+                <div class="diff-name">簡單</div>
+                <div class="diff-desc">僅橫向向右、直向向下</div>
+              </div>
+              <div class="diff-card active" data-diff="medium">
+                <div class="diff-icon">↘ ↙</div>
+                <div class="diff-name">中等</div>
+                <div class="diff-desc">包含對角線 (皆為正向)</div>
+              </div>
+              <div class="diff-card" data-diff="hard">
+                <div class="diff-icon">⇄ ⇅</div>
+                <div class="diff-name">困難</div>
+                <div class="diff-desc">全方向包含反向倒讀</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="label">排版方式</label>
+            <div class="seg">
+              <button class="seg-btn active" data-layout="1">1 份 / A4 直式</button>
+              <button class="seg-btn" data-layout="2">2 份 / A4 橫式</button>
+            </div>
+          </div>
+
+          <div class="field-row">
+            <div class="field">
+              <label class="label">產生版本數</label>
+              <input type="number" class="number" id="version-count" value="1" min="1" max="10">
+              <div class="label-hint" style="margin-top:6px">產生不同排版的題目卷</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-title">外觀設定</div>
+          <div class="field">
+            <label class="label">主標題</label>
+            <input type="text" class="input" id="card-title" value="WORD SEARCH" maxlength="25">
+          </div>
+          <div class="field">
+            <label class="label">副標題 / 提示</label>
+            <input type="text" class="input" id="card-subtitle" value="找出隱藏在方陣中的所有單字！" maxlength="40">
+          </div>
+          <div class="field">
+            <label class="check">
+              <input type="checkbox" id="opt-name-line" checked>
+              <span>顯示 班級/姓名 欄位</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT: Words -->
+      <div>
+        <div class="section" style="height:100%;display:flex;flex-direction:column">
+          <div class="section-title">單字庫</div>
+          
+          <div class="tip">
+            <div>
+              支援<strong>英文</strong>或<strong>中文</strong>。請以換行或逗號分隔。系統會自動把單字放進網格，並用單字裡的字元來填滿空白處增加干擾。
+            </div>
+          </div>
+
+          <div class="field" style="flex:1;display:flex;flex-direction:column">
+            <label class="label">
+              請輸入您的單字
+              <span class="label-hint" id="word-count">共 0 個</span>
+            </label>
+            <textarea class="textarea" id="word-list" style="flex:1;font-family:'JetBrains Mono',monospace"></textarea>
+          </div>
+
+          <div class="field" style="margin-bottom:0">
+            <label class="label">預設範例庫</label>
+            <div class="row" style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="btn btn-ghost btn-sm" onclick="loadSample('animals')">🐾 動物 (英)</button>
+              <button class="btn btn-ghost btn-sm" onclick="loadSample('space')">🚀 太空 (英)</button>
+              <button class="btn btn-ghost btn-sm" onclick="loadSample('chengyu')">📜 成語 (中)</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div style="margin-top:32px;text-align:center">
+      <button class="btn btn-primary" id="btn-generate" style="padding:16px 40px;font-size:16px;border-radius:30px">
+        ✨ 產生尋字遊戲卷
+      </button>
+    </div>
+  </section>
+
+  <!-- ============ PREVIEW PANEL ============ -->
+  <section class="panel" id="panel-preview">
+    <div class="action-bar">
+      <div class="meta" id="preview-meta">
+        <span>尚未產生</span>
+      </div>
+      <div style="display:flex;gap:12px;align-items:center;margin-left:auto">
+        <label class="check" style="margin-right:8px;font-weight:700;color:var(--ink)">
+          <input type="checkbox" id="toggle-answer">
+          顯示解答
+        </label>
+        <button class="btn btn-ghost btn-sm" id="btn-print">🖨 直接列印</button>
+        <button class="btn btn-dark" id="btn-download-pdf">📥 下載 PDF</button>
+      </div>
+    </div>
+    
+    <div class="tip" style="max-width:max-content;margin-bottom:20px">
+      列印或下載 PDF 時，會自動包含<strong>「題目卷」</strong>與<strong>「解答卷」</strong>。
+    </div>
+
+    <div class="preview-area" id="preview-area">
+      <div class="empty-state">
+        <div class="big">🔍</div>
+        <h3>尚未產生題目</h3>
+        <p>請先到「遊戲設定」分頁輸入單字並點擊產生按鈕。</p>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<!-- MODAL -->
+<div class="modal-bg" id="modal">
+  <div class="modal">
+    <h3 id="modal-title">標題</h3>
+    <p id="modal-msg">訊息</p>
+    <div class="modal-actions">
+      <button class="btn btn-primary btn-sm" id="modal-ok">確定</button>
+    </div>
+  </div>
+</div>
+
+<!-- PRINT AREA -->
+<div class="print-area" id="print-area"></div>
+
+<script>
+/* ============================================================
+   STATE & DATA
+============================================================ */
+const SAMPLES = {
+  animals: "ELEPHANT, GIRAFFE, PENGUIN, KANGAROO, DOLPHIN, CHEETAH, OCTOPUS, RHINO, TIGER, MONKEY, ZEBRA, LION, KOALA, PANDA, SHARK",
+  space: "GALAXY, NEBULA, ASTRONAUT, TELESCOPE, COMET, ASTEROID, GRAVITY, ORBIT, PLANET, METEOR, SATELLITE, ECLIPSE, UNIVERSE, STAR",
+  chengyu: "刻舟求劍\n破釜沉舟\n望梅止渴\n掩耳盜鈴\n守株待兔\n杯弓蛇影\n畫蛇添足\n狐假虎威\n拔苗助長\n亡羊補牢\n對牛彈琴"
+};
+
+const state = {
+  gridSize: 15,
+  difficulty: 'medium', // easy, medium, hard
+  layout: '1',
+  versionCount: 1,
+  cardTitle: 'WORD SEARCH',
+  cardSubtitle: '找出隱藏在方陣中的所有單字！',
+  nameLine: true,
+  wordsText: SAMPLES.animals,
+  
+  // Generated Data
+  puzzles: [] // { id, grid[y][x]:{char, isAns}, words:[{word, found}], size }
+};
+
+// Directions [row_change, col_change]
+const DIRS = {
+  easy:   [ [0,1], [1,0] ],                                      // Right, Down
+  medium: [ [0,1], [1,0], [1,1], [-1,1] ],                       // Right, Down, Down-Right, Up-Right
+  hard:   [ [0,1], [1,0], [1,1], [-1,1], [0,-1], [-1,0], [-1,-1], [1,-1] ] // All 8
+};
+
+function el(sel){return document.querySelector(sel)}
+function els(sel){return document.querySelectorAll(sel)}
+function showModal(title, msg){
+  el('#modal-title').textContent = title;
+  el('#modal-msg').textContent = msg;
+  el('#modal').classList.add('show');
+}
+el('#modal-ok').onclick = ()=>el('#modal').classList.remove('show');
+
+/* ============================================================
+   UI BINDINGS (SETUP)
+============================================================ */
+// Tabs
+els('.tab').forEach(t=>{
+  t.onclick = ()=>{
+    els('.tab').forEach(x=>x.classList.remove('active'));
+    els('.panel').forEach(x=>x.classList.remove('active'));
+    t.classList.add('active');
+    el('#panel-' + t.dataset.tab).classList.add('active');
+  };
+});
+
+// Grid Size
+els('[data-grid]').forEach(b=>{
+  b.onclick = ()=>{
+    els('[data-grid]').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active');
+    state.gridSize = parseInt(b.dataset.grid);
+  };
+});
+
+// Difficulty
+els('.diff-card').forEach(c=>{
+  c.onclick = ()=>{
+    els('.diff-card').forEach(x=>x.classList.remove('active'));
+    c.classList.add('active');
+    state.difficulty = c.dataset.diff;
+  };
+});
+
+// Layout
+els('[data-layout]').forEach(b=>{
+  b.onclick = ()=>{
+    els('[data-layout]').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active');
+    state.layout = b.dataset.layout;
+  };
+});
+
+// Inputs
+el('#version-count').oninput = e => state.versionCount = Math.max(1, Math.min(10, parseInt(e.target.value)||1));
+el('#card-title').oninput = e => state.cardTitle = e.target.value;
+el('#card-subtitle').oninput = e => state.cardSubtitle = e.target.value;
+el('#opt-name-line').onchange = e => state.nameLine = e.target.checked;
+
+// Word List
+el('#word-list').value = state.wordsText;
+el('#word-list').oninput = e => {
+  state.wordsText = e.target.value;
+  updateWordCount();
+};
+
+function loadSample(key){
+  el('#word-list').value = SAMPLES[key];
+  state.wordsText = SAMPLES[key];
+  updateWordCount();
+}
+
+function parseWords(){
+  const raw = state.wordsText.toUpperCase().split(/[\n,，、]+/);
+  // filter empty and remove spaces within words (for word search logic)
+  const cleaned = raw.map(w => w.replace(/\s+/g, '')).filter(w => w.length > 1);
+  return [...new Set(cleaned)]; // unique
+}
+
+function updateWordCount(){
+  const count = parseWords().length;
+  el('#word-count').textContent = `有效單字: ${count} 個`;
+}
+updateWordCount();
+
+// Answer Toggle
+el('#toggle-answer').onchange = e => {
+  const wrappers = els('.preview-card-wrap');
+  wrappers.forEach(w => w.classList.toggle('show-answer', e.target.checked));
+};
+
+/* ============================================================
+   GENERATOR ALGORITHM
+============================================================ */
+function generatePuzzles(){
+  const words = parseWords();
+  if(words.length === 0){
+    showModal('單字不足', '請至少輸入幾個長度大於 1 的單字。');
+    return;
+  }
+  
+  // Sort by length descending (place longest first)
+  words.sort((a,b) => b.length - a.length);
+  
+  if(words[0].length > state.gridSize){
+    showModal('單字太長', `最長的單字有 ${words[0].length} 個字元，但網格只有 ${state.gridSize}×${state.gridSize}。請調大網格或縮短單字。`);
+    return;
+  }
+
+  // Create filler pool from input characters
+  const uniqueChars = [...new Set(words.join('').split(''))];
+  // Fallback to English alphabet if too few characters
+  if(uniqueChars.length < 10){
+    const az = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+    az.forEach(c => { if(!uniqueChars.includes(c)) uniqueChars.push(c); });
+  }
+
+  state.puzzles = [];
+  let failCount = 0;
+
+  for(let v = 0; v < state.versionCount; v++){
+    const grid = Array(state.gridSize).fill(null).map(() => 
+      Array(state.gridSize).fill(null).map(() => ({ char: '', isAns: false }))
+    );
+    
+    const placedWords = [];
+    const dirs = DIRS[state.difficulty];
+
+    for(let word of words){
+      let placed = false;
+      let attempts = 0;
+      
+      while(!placed && attempts < 200){
+        const d = dirs[Math.floor(Math.random() * dirs.length)];
+        const row = Math.floor(Math.random() * state.gridSize);
+        const col = Math.floor(Math.random() * state.gridSize);
+        
+        if(canPlace(grid, word, row, col, d[0], d[1], state.gridSize)){
+          placeWord(grid, word, row, col, d[0], d[1]);
+          placedWords.push(word);
+          placed = true;
+        }
+        attempts++;
+      }
+      if(!placed) failCount++;
+    }
+
+    // Fill empty cells
+    for(let r=0; r<state.gridSize; r++){
+      for(let c=0; c<state.gridSize; c++){
+        if(grid[r][c].char === ''){
+          grid[r][c].char = uniqueChars[Math.floor(Math.random() * uniqueChars.length)];
+        }
+      }
+    }
+
+    state.puzzles.push({
+      id: Math.random().toString(36).substr(2,9),
+      grid,
+      words: words.map(w => ({ word: w, placed: placedWords.includes(w) })),
+      size: state.gridSize,
+      settings: {
+        title: state.cardTitle,
+        subtitle: state.cardSubtitle,
+        nameLine: state.nameLine,
+        layout: state.layout
+      }
+    });
+  }
+
+  if(failCount > 0){
+    // Not using alert as requested, using modal
+    setTimeout(() => {
+      showModal('部分單字無法塞入', `因為網格太擁擠或字數太多，共有 ${failCount} 個單字放置失敗。建議增大網格尺寸或減少單字量。`);
+    }, 500);
+  }
+
+  renderPreview();
+  buildPrintArea();
+  
+  // Switch Tab
+  els('.tab').forEach(x=>x.classList.remove('active'));
+  els('.panel').forEach(x=>x.classList.remove('active'));
+  el('[data-tab="preview"]').classList.add('active');
+  el('#panel-preview').classList.add('active');
+}
+
+function canPlace(grid, word, r, c, dr, dc, size){
+  for(let i=0; i<word.length; i++){
+    let nr = r + i * dr;
+    let nc = c + i * dc;
+    if(nr < 0 || nr >= size || nc < 0 || nc >= size) return false;
+    let cell = grid[nr][nc].char;
+    if(cell !== '' && cell !== word[i]) return false;
+  }
+  return true;
+}
+
+function placeWord(grid, word, r, c, dr, dc){
+  for(let i=0; i<word.length; i++){
+    grid[r + i*dr][c + i*dc].char = word[i];
+    grid[r + i*dr][c + i*dc].isAns = true; // mark for answer key
+  }
+}
+
+el('#btn-generate').onclick = generatePuzzles;
+
+/* ============================================================
+   RENDER
+============================================================ */
+function renderPreview(){
+  const area = el('#preview-area');
+  if(state.puzzles.length === 0){
+    area.innerHTML = `<div class="empty-state"><div class="big">🔍</div><h3>尚未產生</h3></div>`;
+    return;
+  }
+
+  el('#preview-meta').innerHTML = `
+    <span>網格 <strong>${state.gridSize}×${state.gridSize}</strong></span>
+    <span>方向 <strong>${state.difficulty}</strong></span>
+    <span>排版 <strong>${state.layout} 份/頁</strong></span>
+    <span>產生 <strong>${state.versionCount} 個版本</strong></span>
+  `;
+
+  area.innerHTML = '<div class="preview-grid"></div>';
+  const grid = area.querySelector('.preview-grid');
+  
+  // Uncheck answer toggle on new generation
+  el('#toggle-answer').checked = false;
+
+  state.puzzles.forEach((puz, idx) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'preview-card-wrap';
+    wrap.innerHTML = renderCardHTML(puz, 'preview-' + puz.settings.layout);
+    
+    const lbl = document.createElement('div');
+    lbl.className = 'preview-label';
+    lbl.textContent = `Version ${idx + 1}`;
+    wrap.appendChild(lbl);
+    
+    grid.appendChild(wrap);
+  });
+}
+
+function renderCardHTML(puz, sizeClass){
+  const set = puz.settings;
+  const gridCss = `grid-template-columns:repeat(${puz.size},1fr);grid-template-rows:repeat(${puz.size},1fr)`;
+
+  let topRowHTML = '';
+  if(set.nameLine){
+    topRowHTML = `
+      <div class="ws-name-row">
+        <span>班級:</span><span class="line"></span>
+        <span>姓名:</span><span class="line"></span>
+      </div>`;
+  }
+
+  let cellsHTML = '';
+  for(let r=0; r<puz.size; r++){
+    for(let c=0; c<puz.size; c++){
+      const cell = puz.grid[r][c];
+      const ansClass = cell.isAns ? ' is-ans' : '';
+      cellsHTML += `<div class="ws-cell${ansClass}">${cell.char}</div>`;
+    }
+  }
+
+  const wordsHTML = puz.words.map(w => {
+    // Strikethrough or dim if not placed? Let's just list them. 
+    // They shouldn't be in the list if not placed ideally, but let's show all and maybe mark missing if we wanted.
+    // Assuming they are placed for now.
+    if(!w.placed) return ''; // Hide unplaced words
+    return `<div class="ws-word-item">${w.word}</div>`;
+  }).join('');
+
+  return `
+  <div class="ws-card ${sizeClass} size-${puz.size}">
+    <div class="ws-header">
+      <div class="ws-title">${escapeHTML(set.title)}</div>
+      ${set.subtitle ? `<div class="ws-subtitle">${escapeHTML(set.subtitle)}</div>` : ''}
+      ${topRowHTML}
+    </div>
+    
+    <div class="ws-body">
+      <div class="ws-grid-wrapper">
+        <div class="ws-grid" style="${gridCss}">${cellsHTML}</div>
+      </div>
+      
+      <div class="ws-word-list-box">
+        <div class="ws-word-list-title">WORD LIST</div>
+        <div class="ws-words">${wordsHTML}</div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function escapeHTML(s){
+  return String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+}
+
+/* ============================================================
+   PRINT AREA BUILDER
+============================================================ */
+function buildPrintArea(){
+  const layout = state.layout;
+  const orientation = layout === '2' ? 'landscape' : 'portrait';
+  el('#dynamic-print-style').textContent = `@page { size: A4 ${orientation}; margin: 8mm; }`;
+
+  const area = el('#print-area');
+  area.className = 'print-area layout-' + layout;
+  area.innerHTML = '';
+
+  const perPage = parseInt(layout);
+  const sizeClass = 'preview-' + layout;
+  
+  // We need to print PUZZLES first, then ANSWER KEYS
+  // Create an array of render instructions: { puz, isAns }
+  const tasks = [];
+  state.puzzles.forEach(p => tasks.push({puz: p, isAns: false}));
+  state.puzzles.forEach(p => tasks.push({puz: p, isAns: true}));
+
+  let pages = [];
+  for(let i=0; i<tasks.length; i+=perPage){
+    pages.push(tasks.slice(i, i+perPage));
+  }
+
+  pages.forEach(group => {
+    const page = document.createElement('div');
+    page.className = 'print-page';
+    group.forEach(task => {
+      const wrapper = document.createElement('div');
+      wrapper.innerHTML = renderCardHTML(task.puz, sizeClass);
+      // To show answers in print, we add a class to the wrapper holding the card
+      if(task.isAns) {
+        wrapper.className = 'show-answer';
+        // Append an "ANSWER KEY" label to title
+        const titleEl = wrapper.querySelector('.ws-title');
+        titleEl.textContent += ' [解答]';
+        titleEl.style.color = '#854d0e';
+      }
+      page.appendChild(wrapper);
+    });
+    area.appendChild(page);
+  });
+}
+
+el('#btn-print').onclick = () => window.print();
+
+/* ============================================================
+   PDF DOWNLOAD
+============================================================ */
+const pdfBtn = el('#btn-download-pdf');
+pdfBtn.onclick = async () => {
+  if(state.puzzles.length === 0){
+    showModal('尚未產生', '請先產生題目再下載 PDF。');
+    return;
+  }
+  if(typeof window.jspdf === 'undefined' || typeof window.html2canvas === 'undefined'){
+    showModal('資源載入中', 'PDF 函式庫載入中，請稍候。');
+    return;
+  }
+
+  const origText = pdfBtn.innerHTML;
+  pdfBtn.disabled = true;
+  pdfBtn.innerHTML = '⏳ 產生中…';
+
+  try {
+    buildPrintArea();
+    const printArea = el('#print-area');
+    const prevCss = printArea.style.cssText;
+    // Force show print area offscreen for canvas capture
+    printArea.style.cssText = 'display:block !important; position:fixed; left:-10000px; top:0; background:#fff; width:210mm;';
+    if(state.layout === '2') printArea.style.width = '297mm';
+
+    const orientation = state.layout === '2' ? 'landscape' : 'portrait';
+    const pageW = orientation === 'landscape' ? 297 : 210;
+    const pageH = orientation === 'landscape' ? 210 : 297;
+    const margin = 8;
+    const contentW = pageW - margin*2;
+    const contentH = pageH - margin*2;
+
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF({orientation, unit:'mm', format:'a4', compress:true});
+
+    const pages = printArea.querySelectorAll('.print-page');
+    for(let i=0; i<pages.length; i++){
+      pdfBtn.innerHTML = `⏳ 處理第 ${i+1}/${pages.length} 頁`;
+      await new Promise(r=>requestAnimationFrame(r)); // yield
+
+      const canvas = await html2canvas(pages[i], {
+        scale: 2, backgroundColor: '#ffffff', logging: false
+      });
+      const imgData = canvas.toDataURL('image/jpeg', 0.95);
+      if(i > 0) pdf.addPage('a4', orientation);
+      pdf.addImage(imgData, 'JPEG', margin, margin, contentW, contentH);
+    }
+
+    printArea.style.cssText = prevCss;
+    pdf.save(`WordSearch_${state.gridSize}x${state.gridSize}.pdf`);
+  } catch(err) {
+    console.error(err);
+    showModal('產生失敗', '請改用系統的列印功能並選擇另存為 PDF。');
+    el('#print-area').style.cssText = '';
+  } finally {
+    pdfBtn.disabled = false;
+    pdfBtn.innerHTML = origText;
+  }
+};
+
+el('#btn-reset').onclick = () => location.reload();
+
+</script>
+</body>
+</html>
